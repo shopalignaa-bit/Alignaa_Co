@@ -143,16 +143,23 @@ export function ProcessVideoPlayer({
   poster,
   vimeoUrl,
   title = '',
+  isPlaying: controlledIsPlaying,
+  onTogglePlay,
+  resetSignal = 0,
 }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const pendingPlayRef = useRef(false);
+  const onTogglePlayRef = useRef(onTogglePlay);
+  onTogglePlayRef.current = onTogglePlay;
   const [videoMounted, setVideoMounted] = useState(false);
   const [showPoster, setShowPoster] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [useVimeo, setUseVimeo] = useState(false);
+
+  const isControlled = typeof controlledIsPlaying === 'boolean';
 
   const posterSrc =
     poster ||
@@ -162,23 +169,50 @@ export function ProcessVideoPlayer({
         ? '/assets/images/progress-step-3-poster.jpg'
         : '/assets/images/progress-step-1-poster.jpg');
 
+  const pauseAtCurrentTime = () => {
+    pendingPlayRef.current = false;
+    const vid = videoRef.current;
+    if (vid && !vid.paused) {
+      vid.pause();
+    }
+    setPlaying(false);
+  };
+
+  const resetToInitial = () => {
+    pendingPlayRef.current = false;
+    const vid = videoRef.current;
+    if (vid) {
+      if (!vid.paused) {
+        vid.pause();
+      }
+      try {
+        vid.currentTime = 0;
+      } catch (_) {}
+    }
+    setPlaying(false);
+    setShowPoster(true);
+  };
+
   const handleMediaError = () => {
     setPlaying(false);
     setShowPoster(true);
+    if (isControlled && onTogglePlayRef.current) {
+      onTogglePlayRef.current(false);
+    }
     if (vimeoUrl) {
       setUseVimeo(true);
     }
   };
 
-  // Start playback once the video element mounts from a user-initiated Play click
-  useEffect(() => {
-    if (!videoMounted || useVimeo || !pendingPlayRef.current) return;
-    const vid = videoRef.current;
+  const playVideoElement = (vid, resetFromStart = false) => {
     if (!vid) return;
-
-    pendingPlayRef.current = false;
     vid.muted = true;
     vid.defaultMuted = true;
+    if (resetFromStart) {
+      try {
+        vid.currentTime = 0;
+      } catch (_) {}
+    }
     vid
       .play()
       .then(() => {
@@ -189,15 +223,58 @@ export function ProcessVideoPlayer({
         if (err && err.name === 'NotAllowedError') {
           setPlaying(false);
           setShowPoster(true);
+          if (isControlled && onTogglePlayRef.current) {
+            onTogglePlayRef.current(false);
+          }
           return;
         }
         if (vid.error || (err && err.name === 'NotSupportedError')) {
           handleMediaError();
         }
       });
-  }, [videoMounted, useVimeo, vimeoUrl]);
+  };
 
-  // Pause an active clip when it leaves the viewport without reloading or autoplaying on return
+  // Sync controlled playback state (pause previous video at current frame when another is clicked)
+  useEffect(() => {
+    if (!isControlled || useVimeo) return;
+    const vid = videoRef.current;
+
+    if (controlledIsPlaying) {
+      if (!videoMounted) {
+        if (src) {
+          pendingPlayRef.current = true;
+          setVideoMounted(true);
+        } else if (vimeoUrl) {
+          setUseVimeo(true);
+        }
+        return;
+      }
+      if (vid && vid.paused) {
+        playVideoElement(vid, Boolean(vid.ended || showPoster));
+      }
+    } else {
+      pauseAtCurrentTime();
+    }
+  }, [controlledIsPlaying, isControlled, videoMounted, useVimeo, src, vimeoUrl]);
+
+  // Reset to initial starting point when parent signals the section left the viewport
+  useEffect(() => {
+    if (resetSignal > 0 && !useVimeo) {
+      resetToInitial();
+    }
+  }, [resetSignal, useVimeo]);
+
+  // Start playback once the video element mounts from a user-initiated Play click
+  useEffect(() => {
+    if (!videoMounted || useVimeo || !pendingPlayRef.current) return;
+    const vid = videoRef.current;
+    if (!vid) return;
+
+    pendingPlayRef.current = false;
+    playVideoElement(vid, false);
+  }, [videoMounted, useVimeo, vimeoUrl, isControlled]);
+
+  // Stop and reset to initial starting point when this video leaves the viewport
   useEffect(() => {
     if (!videoMounted || useVimeo) return;
     const container = containerRef.current;
@@ -207,10 +284,9 @@ export function ProcessVideoPlayer({
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) {
-            const vid = videoRef.current;
-            if (vid && !vid.paused) {
-              vid.pause();
-              setPlaying(false);
+            resetToInitial();
+            if (isControlled && onTogglePlayRef.current) {
+              onTogglePlayRef.current(false);
             }
           }
         });
@@ -220,7 +296,7 @@ export function ProcessVideoPlayer({
 
     observer.observe(container);
     return () => observer.disconnect();
-  }, [videoMounted, useVimeo]);
+  }, [videoMounted, useVimeo, isControlled]);
 
   const togglePlay = () => {
     if (useVimeo) return;
@@ -234,6 +310,9 @@ export function ProcessVideoPlayer({
       }
       pendingPlayRef.current = true;
       setVideoMounted(true);
+      if (isControlled && onTogglePlayRef.current) {
+        onTogglePlayRef.current(true);
+      }
       return;
     }
 
@@ -241,31 +320,16 @@ export function ProcessVideoPlayer({
     if (!vid) return;
 
     if (vid.paused) {
-      vid.muted = true;
-      vid.defaultMuted = true;
-      if (vid.ended || showPoster) {
-        try {
-          vid.currentTime = 0;
-        } catch (_) {}
+      if (isControlled && onTogglePlayRef.current) {
+        onTogglePlayRef.current(true);
       }
-      vid
-        .play()
-        .then(() => {
-          setShowPoster(false);
-          setPlaying(true);
-        })
-        .catch((err) => {
-          if (err && err.name === 'NotAllowedError') {
-            setPlaying(false);
-            return;
-          }
-          if (vid.error || (err && err.name === 'NotSupportedError')) {
-            handleMediaError();
-          }
-        });
+      playVideoElement(vid, Boolean(vid.ended || showPoster));
     } else {
       vid.pause();
       setPlaying(false);
+      if (isControlled && onTogglePlayRef.current) {
+        onTogglePlayRef.current(false);
+      }
     }
   };
 
@@ -304,17 +368,21 @@ export function ProcessVideoPlayer({
               onPlay={() => {
                 setShowPoster(false);
                 setPlaying(true);
-              }}
-              onPause={() => setPlaying(false)}
-              onEnded={() => {
-                const vid = videoRef.current;
-                if (vid) {
-                  try {
-                    vid.currentTime = 0;
-                  } catch (_) {}
+                if (isControlled && onTogglePlay && !controlledIsPlaying) {
+                  onTogglePlay(true);
                 }
+              }}
+              onPause={() => {
                 setPlaying(false);
-                setShowPoster(true);
+                if (isControlled && onTogglePlay && controlledIsPlaying) {
+                  onTogglePlay(false);
+                }
+              }}
+              onEnded={() => {
+                resetToInitial();
+                if (isControlled && onTogglePlay) {
+                  onTogglePlay(false);
+                }
               }}
               onError={handleMediaError}
               style={{

@@ -438,9 +438,8 @@
 		border-radius:10px;
 		overflow:hidden;
 		position: relative;
-		
+		isolation: isolate;
 		background-color: #fff;
-		position:relative;
 		margin-bottom:60px;
 	}
 	.page-aligners .process-video-wrap {
@@ -505,6 +504,8 @@
 		align-items: center;
 		color:#221f20;
 		font-size:28px;
+		z-index: 3;
+		pointer-events: none;
 	}
 	.page-aligners .pricing-details {
 		position:relative;

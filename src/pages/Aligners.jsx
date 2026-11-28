@@ -21,9 +21,12 @@ export default function Aligners({ hideHero = false }) {
   const { openBookNow, openReviewModal, openLightbox, setDarkHeader, setHeaderOpacity } = useModals();
   const [activeMod2, setActiveMod2] = useState(1);
   const [showBottomBar, setShowBottomBar] = useState(false);
+  const [playingProcessStep, setPlayingProcessStep] = useState(null);
+  const [processResetCount, setProcessResetCount] = useState(0);
   const [playingSocialId, setPlayingSocialId] = useState(null);
 
   const mod3Ref = useRef(null);
+  const mod3WasInViewRef = useRef(false);
   const pricingRef = useRef(null);
   const mod5Ref = useRef(null);
   const casesRef = useRef(null);
@@ -67,6 +70,22 @@ export default function Aligners({ hideHero = false }) {
         setDarkHeader(isDark);
       }
 
+      // Check if process section went outside window on scroll
+      const mod3El = mod3Ref.current;
+      if (mod3El) {
+        const m3Rect = mod3El.getBoundingClientRect();
+        const isOutOfView = m3Rect.bottom < 0 || m3Rect.top > window.innerHeight;
+        if (isOutOfView) {
+          if (mod3WasInViewRef.current) {
+            mod3WasInViewRef.current = false;
+            setPlayingProcessStep((prev) => (prev !== null ? null : prev));
+            setProcessResetCount((c) => c + 1);
+          }
+        } else {
+          mod3WasInViewRef.current = true;
+        }
+      }
+
       // Check if socials section went outside window on scroll
       const socialsEl = socialsRef.current;
       if (socialsEl) {
@@ -87,6 +106,30 @@ export default function Aligners({ hideHero = false }) {
       setHeaderOpacity(1);
     };
   }, [setDarkHeader, setHeaderOpacity]);
+
+  // Automatically stop and reset all process videos when section goes outside window
+  useEffect(() => {
+    const el = mod3Ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            mod3WasInViewRef.current = true;
+          } else if (mod3WasInViewRef.current) {
+            mod3WasInViewRef.current = false;
+            setPlayingProcessStep(null);
+            setProcessResetCount((c) => c + 1);
+          }
+        });
+      },
+      { threshold: 0 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Automatically stop playing social video when section goes outside window
   useEffect(() => {
@@ -356,6 +399,14 @@ export default function Aligners({ hideHero = false }) {
                 poster={step.poster}
                 vimeoUrl={step.vimeoUrl}
                 title={step.title}
+                isPlaying={playingProcessStep === step.step}
+                resetSignal={processResetCount}
+                onTogglePlay={(shouldPlay) => {
+                  setPlayingProcessStep((prev) => {
+                    if (shouldPlay) return step.step;
+                    return prev === step.step ? null : prev;
+                  });
+                }}
               />
               <div className="process-details">
                 <h3>{step.title}</h3>
