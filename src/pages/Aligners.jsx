@@ -15,6 +15,7 @@ import SlideCarousel from '../components/Carousel/SlideCarousel';
 import FaqAccordion from '../components/Accordion/FaqAccordion';
 import CtaBlock from '../components/Buttons/CtaBlock';
 import ScrollReveal from '../components/ScrollAnimations/ScrollReveal';
+import IntroOfferingsCarousel from '../components/IntroOfferings/IntroOfferingsCarousel';
 import '../styles/aligners.css';
 
 export default function Aligners({ hideHero = false }) {
@@ -221,10 +222,10 @@ export default function Aligners({ hideHero = false }) {
 
       {/* Intro Section */}
       <section
-        className="block row std-x-pad std-y-pad"
-        style={{ borderBottom: '1px solid #d1dae0', overflow: 'hidden' }}
+        className="block row std-x-pad std-y-pad intro-section-row"
+        style={{ borderBottom: '1px solid #d1dae0', overflow: 'hidden', alignItems: 'center' }}
       >
-        <div className="half">
+        <div className="half intro-section-left">
           <div className="desktop-right-pad">
             <h2 style={{ fontSize: '2em' }}>
               Craft a smile
@@ -269,6 +270,10 @@ export default function Aligners({ hideHero = false }) {
               </button>
             </ScrollReveal>
           </div>
+        </div>
+
+        <div className="half intro-offerings-col">
+          <IntroOfferingsCarousel onBookNow={openBookNow} />
         </div>
       </section>
 
