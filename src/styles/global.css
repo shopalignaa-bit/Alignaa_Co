@@ -1147,6 +1147,94 @@ select:focus {
   }
 }
 
+/* Retainer Order Form inside Book-Now Split Drawer */
+.retainer-form label {
+  padding: 8px 0 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary-text-color);
+}
+
+.retainer-form input:not([type='checkbox']),
+.retainer-form textarea {
+  max-width: 100%;
+  width: 100%;
+  font-size: 15px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border: 1px solid var(--primary-text-color);
+  background-color: transparent;
+}
+
+.retainer-form input:not([type='checkbox']):focus,
+.retainer-form textarea:focus {
+  border-color: var(--primary-line-color);
+}
+
+.retainer-options-label {
+  padding: 10px 0 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary-text-color);
+}
+
+.retainer-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+label.retainer-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--primary-line-color);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  background-color: transparent;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+label.retainer-checkbox-row.is-checked {
+  border-color: var(--primary-text-color);
+  background-color: #e8e4d9;
+}
+
+label.retainer-checkbox-row input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #221f20;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.retainer-option-name {
+  flex: 1;
+  color: var(--primary-text-color);
+}
+
+.retainer-option-price {
+  font-weight: 700;
+  color: var(--primary-text-color);
+}
+
+.retainer-summary-box {
+  background-color: #e8e4d9;
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   html {

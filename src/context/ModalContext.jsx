@@ -4,6 +4,7 @@ const ModalContext = createContext(null);
 
 export function ModalProvider({ children }) {
   const [bookNowOpen, setBookNowOpen] = useState(false);
+  const [retainerModalOpen, setRetainerModalOpen] = useState(false);
   const [lightbox, setLightbox] = useState({ open: false, src: '', alt: '' });
   const [infoModal, setInfoModal] = useState({ open: false, type: null, data: null });
   const [darkHeader, setDarkHeader] = useState(false);
@@ -12,6 +13,8 @@ export function ModalProvider({ children }) {
 
   const openBookNow = useCallback(() => setBookNowOpen(true), []);
   const closeBookNow = useCallback(() => setBookNowOpen(false), []);
+  const openRetainerModal = useCallback(() => setRetainerModalOpen(true), []);
+  const closeRetainerModal = useCallback(() => setRetainerModalOpen(false), []);
 
   const openLightbox = useCallback((src, alt = 'Before and after Alignaa treatment') => {
     setLightbox({ open: true, src, alt });
@@ -54,6 +57,9 @@ export function ModalProvider({ children }) {
         bookNowOpen,
         openBookNow,
         closeBookNow,
+        retainerModalOpen,
+        openRetainerModal,
+        closeRetainerModal,
         lightbox,
         openLightbox,
         closeLightbox,

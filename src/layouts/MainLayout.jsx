@@ -4,6 +4,7 @@ import Header from '../components/Header/Header';
 import LargeMenu, { LocationSelector } from '../components/Navigation/LargeMenu';
 import Footer from '../components/Footer/Footer';
 import BookNowModal from '../components/Modals/BookNowModal';
+import RetainerOrderModal from '../components/Modals/RetainerOrderModal';
 import GlobalModals from '../components/Modals/GlobalModals';
 import { useModals } from '../context/ModalContext';
 
@@ -101,6 +102,7 @@ export default function MainLayout() {
       />
       <LocationSelector open={selectorOpen} onDismiss={dismissSelector} />
       <BookNowModal />
+      <RetainerOrderModal />
       <GlobalModals />
     </>
   );

@@ -2,6 +2,7 @@
 export const alignersData = {
   "featured": [
     "/assets/images/profiles/profiles-1.jpg",
+    "/assets/images/profiles/profile4.jpg",
     /*
     "/assets/images/featured-1.jpg",
     "/assets/images/featured-2.jpg",

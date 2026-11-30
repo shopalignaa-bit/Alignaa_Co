@@ -1,12 +1,37 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ChevronRight, CheckCircle2, Phone, Calendar, Check, MessageSquare, Instagram } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Phone, Clock, Check, MessageSquare, Instagram } from 'lucide-react';
 import { quizSteps } from '../data/quizData';
 import { useModals } from '../context/ModalContext';
 import { sendBookingEmail } from '../utils/emailService';
 import SEO from '../components/SEO/SEO';
 import '../styles/quiz.css';
+
+const QUIZ_CALL_SLOTS_BY_WEEKDAY = [
+  [],
+  ['09:00 AM', '10:30 AM', '01:00 PM', '03:30 PM'],
+  ['09:30 AM', '11:30 AM', '02:00 PM', '04:00 PM'],
+  ['10:00 AM', '12:00 PM', '02:30 PM', '04:30 PM'],
+  ['09:00 AM', '11:00 AM', '01:30 PM', '03:00 PM', '05:00 PM'],
+  ['09:30 AM', '11:30 AM', '01:00 PM', '02:30 PM'],
+  ['10:00 AM', '11:30 AM'],
+];
+
+const QUIZ_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 function QuizVideoCard({ title, subtitle, videoSrc, posterSrc, isPlaying: controlledPlaying, onTogglePlay }) {
   const videoRef = useRef(null);
@@ -219,7 +244,7 @@ function QuizVideoCard({ title, subtitle, videoSrc, posterSrc, isPlaying: contro
 }
 
 export default function GetStarted() {
-  const { openAlertModal, openAuZipModal, openBookNow } = useModals();
+  const { openAlertModal } = useModals();
   const [currentIdx, setCurrentIdx] = useState(0);
   const [historyStack, setHistoryStack] = useState([]);
   const [playingQuizVid, setPlayingQuizVid] = useState(null);
@@ -230,6 +255,12 @@ export default function GetStarted() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [couponCode, setCouponCode] = useState('');
+  const today = useMemo(() => new Date(), []);
+  const [calYear, setCalYear] = useState(today.getFullYear());
+  const [calMonth, setCalMonth] = useState(today.getMonth());
+  const [selectedDay, setSelectedDay] = useState(null);
+  const [selectedTime, setSelectedTime] = useState(null);
+  const [timezone] = useState('Asia/Kolkata');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -241,7 +272,59 @@ export default function GetStarted() {
 
   const progressPct = result
     ? 100
-    : Math.min(100, Math.round(((currentIdx + 1) / 9) * 100));
+    : Math.min(100, Math.round(((currentIdx + 1) / 10) * 100));
+
+  const calendarWeeks = useMemo(() => {
+    const firstDayOfMonth = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstDayOfMonth; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    while (cells.length % 7 !== 0) cells.push(null);
+
+    const weeks = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      weeks.push(cells.slice(i, i + 7));
+    }
+    return weeks;
+  }, [calYear, calMonth]);
+
+  const isDayAvailable = (d) => {
+    if (!d) return false;
+    const candidate = new Date(calYear, calMonth, d);
+    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const diffDays = (candidate - todayMidnight) / (1000 * 60 * 60 * 24);
+    const dow = candidate.getDay();
+    return diffDays >= 0 && diffDays <= 45 && dow !== 0;
+  };
+
+  const isTodayDate = (d) =>
+    d &&
+    calYear === today.getFullYear() &&
+    calMonth === today.getMonth() &&
+    d === today.getDate();
+
+  const availableTimes = useMemo(() => {
+    if (!selectedDay) return [];
+    const dow = new Date(calYear, calMonth, selectedDay).getDay();
+    return QUIZ_CALL_SLOTS_BY_WEEKDAY[dow] || [];
+  }, [calYear, calMonth, selectedDay]);
+
+  const changeMonth = (delta) => {
+    let nextMonth = calMonth + delta;
+    let nextYear = calYear;
+    if (nextMonth < 0) {
+      nextMonth = 11;
+      nextYear -= 1;
+    } else if (nextMonth > 11) {
+      nextMonth = 0;
+      nextYear += 1;
+    }
+    setCalMonth(nextMonth);
+    setCalYear(nextYear);
+    setSelectedDay(null);
+    setSelectedTime(null);
+  };
 
   const handleSelectOption = (stepIdx, opt) => {
     setAnswers((prev) => ({ ...prev, [stepIdx]: opt }));
@@ -277,6 +360,28 @@ export default function GetStarted() {
       setHistoryStack((prev) => [...prev, idx]);
       setCurrentIdx(8);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      return;
+    }
+
+    if (idx === 8) {
+      if (!firstName.trim()) {
+        openAlertModal('First Name Required', 'Please enter your first name.');
+        return;
+      }
+      const cleanEmail = email.trim().toLowerCase();
+      const emailRe = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$/;
+      if (!cleanEmail || !emailRe.test(cleanEmail)) {
+        openAlertModal('Invalid Email', 'Please enter a valid email address.');
+        return;
+      }
+      const cleanPhone = phone.replace(/[\s()-]/g, '');
+      if (!/^[0-9]{10}$/.test(cleanPhone)) {
+        openAlertModal('Invalid Phone', 'Please enter a valid 10-digit mobile number.');
+        return;
+      }
+      setHistoryStack((prev) => [...prev, idx]);
+      setCurrentIdx(9);
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
   };
 
@@ -305,6 +410,10 @@ export default function GetStarted() {
       openAlertModal('Invalid Phone', 'Please enter a valid 10-digit mobile number.');
       return;
     }
+    if (!selectedDay || !selectedTime) {
+      openAlertModal('Select Date & Time', 'Please select an available date and time for your results call.');
+      return;
+    }
 
     setSubmitting(true);
     const complaint = answers[0]?.label || 'Alignment';
@@ -315,11 +424,12 @@ export default function GetStarted() {
         : severity === 'Severe'
           ? 'Tier 3 (Starting from Rs,79,999)'
           : 'Tier 2 (Starting from Rs,43,999)';
+    const dateLabel = `${selectedDay} ${QUIZ_MONTH_NAMES[calMonth]} ${calYear}`;
 
     // Gather all answered quiz questions and user selections
     const answeredStepIndices = Array.from(
       new Set([
-        ...historyStack,
+        ...historyStack.filter((idx) => idx <= 6),
         ...Object.keys(answers).map(Number).sort((a, b) => a - b),
       ])
     );
@@ -346,11 +456,18 @@ export default function GetStarted() {
       `• Severity Level: ${severity}`,
       `• Estimated Package: ${estimatedTier}`,
       `• Coupon Code: ${couponCode.trim() ? couponCode.trim().toUpperCase() : 'None'}`,
+      ``,
+      `-----------------------------------`,
+      `📞 SCHEDULED RESULTS CALL:`,
+      `• Consultation: 15-Minute Free Smile Consultation Call`,
+      `• Preferred Date: ${dateLabel}`,
+      `• Preferred Time: ${selectedTime}`,
+      `• Timezone: ${timezone}`,
     ].join('\n');
 
     try {
       await sendBookingEmail({
-        form_type: 'Book Free 3D Scan',
+        form_type: 'Book Free 3D Scan & Results Call',
         user_name: firstName.trim(),
         user_email: cleanEmail,
         user_phone: cleanPhone,
@@ -370,6 +487,9 @@ export default function GetStarted() {
         complaint,
         severity,
         estimatedTier,
+        scheduledDate: dateLabel,
+        scheduledTime: selectedTime,
+        timezone,
       });
       window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     }
@@ -444,7 +564,7 @@ export default function GetStarted() {
                     lineHeight: '1.3',
                   }}
                 >
-                  You sound like an excellent candidate for Alignaa
+                  Thank you{result.firstName ? `, ${result.firstName}` : ''}! You&rsquo;re a great fit for Alignaa
                 </h1>
               </div>
 
@@ -528,7 +648,7 @@ export default function GetStarted() {
                 </div>
               </div>
 
-              {/* Dark Call to Action Card */}
+              {/* Dark Call to Action Card (Confirmed Scheduled Call) */}
               <div
                 style={{
                   backgroundColor: '#221f20',
@@ -540,31 +660,26 @@ export default function GetStarted() {
                   textAlign: 'center',
                 }}
               >
-                <h3 style={{ margin: '0 0 22px 0', fontSize: '19px', fontWeight: '400', letterSpacing: '0.02em' }}>
-                  Choose a time for your results call
+                <h3 style={{ margin: '0 0 14px 0', fontSize: '19px', fontWeight: '400', letterSpacing: '0.02em' }}>
+                  Your results call is scheduled
                 </h3>
-                <button
-                  type="button"
-                  className="quiz-cta-schedule-button"
-                  onClick={openBookNow}
+                <div
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
+                    display: 'inline-block',
                     backgroundColor: '#fff',
                     color: '#221f20',
-                    padding: '13px 28px',
+                    padding: '12px 24px',
                     borderRadius: '5px',
                     fontSize: '15px',
-                    fontWeight: '500',
-                    cursor: 'pointer',
-                    border: 0,
-                    margin: '0 auto',
+                    fontWeight: '600',
+                    margin: '0 auto 12px auto',
                   }}
                 >
-                  <span>Schedule my call</span>
-                  <ChevronRight size={18} />
-                </button>
+                  {result.scheduledDate} at {result.scheduledTime}
+                </div>
+                <p style={{ margin: 0, fontSize: '13.5px', color: '#d5d5d7' }}>
+                  Our smile specialist will connect with you at your chosen time ({result.timezone}).
+                </p>
               </div>
 
               {/* Contact / Help callouts */}
@@ -638,7 +753,7 @@ export default function GetStarted() {
                   />
                 </div>
 
-                <div style={{ maxWidth: '380px', margin: '0 auto 36px auto' }}>
+                <div style={{ maxWidth: '380px', margin: '0 auto 20px auto' }}>
                   <QuizVideoCard
                     title="What is the dentist's role in teeth straightening?"
                     subtitle="Explained in less than 60 seconds"
@@ -648,28 +763,6 @@ export default function GetStarted() {
                     onTogglePlay={(shouldPlay) => setPlayingQuizVid(shouldPlay ? 'qvid-3' : null)}
                   />
                 </div>
-
-                <button
-                  type="button"
-                  onClick={openBookNow}
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    maxWidth: '380px',
-                    margin: '0 auto',
-                    backgroundColor: '#221f20',
-                    color: '#fff',
-                    padding: '14px 20px',
-                    borderRadius: '5px',
-                    fontSize: '16px',
-                    fontWeight: '500',
-                    cursor: 'pointer',
-                    border: 0,
-                    textAlign: 'center',
-                  }}
-                >
-                  Schedule my call
-                </button>
               </div>
 
               {/* Instagram Feed Section */}
@@ -911,7 +1004,13 @@ export default function GetStarted() {
                     return (
                       <div className="quiz-page" key={step.idx} data-idx={step.idx}>
                         <div className="quiz-page-inner">
-                          <form className="question-block" onSubmit={handleSubmit}>
+                          <form
+                            className="question-block"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              handleNext(8);
+                            }}
+                          >
                             <h4>We just need a few details so that we can send you your results.</h4>
                             <div className="question-wrap">
                               <h4>First Name</h4>
@@ -1017,10 +1116,9 @@ export default function GetStarted() {
                             <button
                               type="submit"
                               className="quiz-next"
-                              id="quiz-submit"
-                              disabled={submitting}
+                              id="quiz-details-next"
                             >
-                              <span>{submitting ? 'Calculating...' : 'Next'}</span>
+                              <span>Next</span>
                               <ChevronRight size={20} />
                             </button>
 
@@ -1043,6 +1141,161 @@ export default function GetStarted() {
 
                   return null;
                 })}
+
+                {/* Step 9: Schedule Results Call before single EmailJS Submit */}
+                <div className="quiz-page" data-idx={9}>
+                  <div className="quiz-page-inner">
+                    <form className="question-block quiz-schedule-block" onSubmit={handleSubmit}>
+                      <h4>Schedule my call</h4>
+                      <p style={{ color: '#666', fontSize: '14px', marginBottom: '18px' }}>
+                        Choose a date and time for your free 15-minute results call before submitting your assessment.
+                      </p>
+
+                      <div
+                        className="flex vertical-center"
+                        style={{ justifyContent: 'center', marginBottom: '14px', gap: '8px', fontSize: '14px' }}
+                      >
+                        <Clock size={18} />
+                        <span>15 minutes</span>
+                      </div>
+
+                      <div className="quiz-schedule-section">
+                        <h4 style={{ textAlign: 'left', fontSize: '15px', marginBottom: '10px' }}>
+                          Select a date:
+                        </h4>
+                        <div className="schedule-calendar-wrap">
+                          <div className="schedule-header">
+                            <button
+                              type="button"
+                              className="schedule-nav-wrap"
+                              onClick={() => changeMonth(-1)}
+                              aria-label="Previous month"
+                            >
+                              <ChevronLeft size={20} />
+                            </button>
+                            <div className="schedule-week-title">
+                              {QUIZ_MONTH_NAMES[calMonth]} {calYear}
+                            </div>
+                            <button
+                              type="button"
+                              className="schedule-nav-wrap"
+                              onClick={() => changeMonth(1)}
+                              aria-label="Next month"
+                            >
+                              <ChevronRight size={20} />
+                            </button>
+                          </div>
+
+                          <div className="schedule-calendar">
+                            <div className="schedule-week-wrap">
+                              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dName) => (
+                                <div key={dName} className="schedule-day">
+                                  <div className="schedule-day-name">{dName}</div>
+                                </div>
+                              ))}
+                            </div>
+                            {calendarWeeks.map((week, wi) => (
+                              <div key={wi} className="schedule-week-wrap">
+                                {week.map((day, di) => {
+                                  const avail = isDayAvailable(day);
+                                  const selected = day && selectedDay === day;
+                                  const cls = [
+                                    'schedule-day-number',
+                                    avail ? 'available' : 'unavailable',
+                                    selected ? 'selected' : '',
+                                    isTodayDate(day) ? 'today' : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' ');
+
+                                  return (
+                                    <div key={di} className="schedule-day">
+                                      <div className="schedule-day-body">
+                                        {avail ? (
+                                          <button
+                                            type="button"
+                                            className={cls}
+                                            onClick={() => {
+                                              setSelectedDay(day);
+                                              setSelectedTime(null);
+                                            }}
+                                          >
+                                            {day}
+                                          </button>
+                                        ) : (
+                                          <div className={cls}>{day || ''}</div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="quiz-schedule-section" style={{ marginTop: '20px' }}>
+                        <h4 style={{ textAlign: 'left', fontSize: '15px', marginBottom: '10px' }}>
+                          Select a time:
+                        </h4>
+                        <div className="select-time-block">
+                          {!selectedDay ? (
+                            <p style={{ textAlign: 'left', fontSize: '14px', color: '#666', margin: 0 }}>
+                              <i>Choose a date to see available times</i>
+                            </p>
+                          ) : availableTimes.length === 0 ? (
+                            <p style={{ textAlign: 'left', fontSize: '14px', color: '#666', margin: 0 }}>
+                              <i>No times available on this date.</i>
+                            </p>
+                          ) : (
+                            availableTimes.map((t) => (
+                              <button
+                                key={t}
+                                type="button"
+                                className={`time ${selectedTime === t ? 'selected' : ''}`}
+                                onClick={() => setSelectedTime(t)}
+                              >
+                                {t}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      {selectedDay && selectedTime && (
+                        <div className="quiz-schedule-summary">
+                          <b>Selected call slot:</b>{' '}
+                          <span>
+                            {selectedDay} {QUIZ_MONTH_NAMES[calMonth]} {calYear} at {selectedTime}
+                          </span>
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        className="quiz-next"
+                        id="quiz-submit"
+                        disabled={submitting}
+                      >
+                        <span>{submitting ? 'Submitting...' : 'Submit'}</span>
+                        <ChevronRight size={20} />
+                      </button>
+
+                      <p
+                        style={{
+                          color: '#9b9a9d',
+                          cursor: 'pointer',
+                          textAlign: 'center',
+                          marginTop: '10px',
+                        }}
+                        onClick={handleBack}
+                      >
+                        Go back
+                      </p>
+                    </form>
+                  </div>
+                </div>
               </div>
             </div>
           )}
